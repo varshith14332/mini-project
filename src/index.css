@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@config "../tailwindcss.config.ts";
+
+@theme {
+  --color-primary: #6366f1;
+  --color-secondary: #06b6d4;
+  --color-accent: #22c55e;
+  --color-darkbg: #0f172a;
+  --color-darkcard: rgba(30, 41, 59, 0.7);
+  
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  
+  --shadow-glass: 0 8px 32px rgba(0,0,0,0.2);
+}
+
+body {
+  margin: 0;
+  display: flex;
+  min-height: 100vh;
+  min-width: 100vw;
+  background-color: var(--color-darkbg);
+  color: white;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+#root {
+  width: 100%;
+}
+
+.glass-card {
+  background: var(--color-darkcard);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--shadow-glass);
+  border-radius: var(--radius-xl);
+}
