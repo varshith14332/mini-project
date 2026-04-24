@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Layers, Sliders, Sparkles, DollarSign, Clock } from "lucide-react";
 
 import AssetSelector from "./components/AssetSelector";
+import LiveChartPanel from "./components/LiveChartPanel";
 import PortfolioAllocation from "./components/PortfolioAllocation";
 import EfficientFrontierChart from "./components/EfficientFrontierChart";
 import PortfolioBacktestChart from "./components/PortfolioBacktestChart";
@@ -48,8 +49,8 @@ function App() {
   const [mode, setMode] = useState<Mode>("manual");
 
   // ── Manual mode state ──────────────────────────────────────────────
-  const [assets, setAssets] = useState<{ symbol: string; name: string }[]>([]);
-  const [selectedAssets, setSelectedAssets] = useState<string[]>(["AAPL", "MSFT", "GOOGL", "NVDA"]);
+  const [assets, setAssets] = useState<{ symbol: string; name: string; price?: number; change_pct?: number; sparkline?: number[] }[]>([]);
+  const [selectedAssets, setSelectedAssets] = useState<string[]>(["RELIANCE.NS", "TCS.NS", "INFY.NS"]);
   const [manualAmount, setManualAmount] = useState("10000");
   const [manualHorizon, setManualHorizon] = useState("1y");
   const [loading, setLoading] = useState(false);
@@ -73,12 +74,20 @@ function App() {
   const [smartResult, setSmartResult]   = useState<any>(null);
 
   useEffect(() => {
-    fetchAssets()
-      .then((data) => setAssets(data?.assets || []))
-      .catch(console.error);
+    const loadAssets = () => {
+      fetchAssets()
+        .then((data) => setAssets(data?.assets || []))
+        .catch(console.error);
+    };
+    
+    loadAssets();
+    const interval = setInterval(loadAssets, 10000); // 10s polling
+
     fetchQuantumBackends()
       .then(setQuantumBackends)
       .catch(console.error);
+      
+    return () => clearInterval(interval);
   }, []);
 
   // ── Manual optimizer flow ──────────────────────────────────────────
@@ -235,6 +244,8 @@ function App() {
         {/* ── MANUAL MODE ──────────────────────────────────────────── */}
         {mode === "manual" && (
           <>
+            <LiveChartPanel selectedAssets={selectedAssets} />
+
             {/* Asset selector */}
             <AssetSelector
               assets={assets}

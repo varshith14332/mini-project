@@ -1,4 +1,6 @@
 import numpy as np
+import time # trigger reload
+import yfinance as yf
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -99,24 +101,92 @@ def _returns_matrix(returns_data: dict, tickers: list) -> np.ndarray:
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
+_assets_cache = {
+    "data": None,
+    "timestamp": 0
+}
+
+NSE_TOP_20 = [
+    {"symbol": "RELIANCE.NS", "name": "Reliance Industries"},
+    {"symbol": "TCS.NS", "name": "Tata Consultancy Services"},
+    {"symbol": "HDFCBANK.NS", "name": "HDFC Bank"},
+    {"symbol": "ICICIBANK.NS", "name": "ICICI Bank"},
+    {"symbol": "INFY.NS", "name": "Infosys"},
+    {"symbol": "ITC.NS", "name": "ITC"},
+    {"symbol": "SBIN.NS", "name": "State Bank of India"},
+    {"symbol": "BHARTIARTL.NS", "name": "Bharti Airtel"},
+    {"symbol": "LARSEN.NS", "name": "Larsen & Toubro"},
+    {"symbol": "AXISBANK.NS", "name": "Axis Bank"},
+    {"symbol": "KOTAKBANK.NS", "name": "Kotak Mahindra Bank"},
+    {"symbol": "MARUTI.NS", "name": "Maruti Suzuki"},
+    {"symbol": "SUNPHARMA.NS", "name": "Sun Pharma"},
+    {"symbol": "BAJFINANCE.NS", "name": "Bajaj Finance"},
+    {"symbol": "TATASTEEL.NS", "name": "Tata Steel"},
+    {"symbol": "BAJAJFINSV.NS", "name": "Bajaj Finserv"},
+    {"symbol": "HCLTECH.NS", "name": "HCL Tech"},
+    {"symbol": "ASIANPAINT.NS", "name": "Asian Paints"},
+    {"symbol": "TITAN.NS", "name": "Titan Company"},
+    {"symbol": "ADANIENT.NS", "name": "Adani Enterprises"},
+]
+
 @app.get("/api/assets")
 @limiter.limit("120/minute")
 async def get_assets(request: Request):
-    return {
-        "assets": [
-            {"symbol": "AAPL",  "name": "Apple Inc."},
-            {"symbol": "MSFT",  "name": "Microsoft Corp."},
-            {"symbol": "GOOGL", "name": "Alphabet Inc."},
-            {"symbol": "AMZN",  "name": "Amazon.com Inc."},
-            {"symbol": "TSLA",  "name": "Tesla Inc."},
-            {"symbol": "NVDA",  "name": "NVIDIA Corp."},
-            {"symbol": "META",  "name": "Meta Platforms Inc."},
-        ]
-    }
+    current_time = time.time()
+    # Cache for 15 seconds to avoid Yahoo Finance rate limits
+    if _assets_cache["data"] is not None and (current_time - _assets_cache["timestamp"] < 15):
+        return _assets_cache["data"]
+
+    tickers = [item["symbol"] for item in NSE_TOP_20]
+    
+    try:
+        # Fetch last 7 days of close prices
+        data = yf.download(tickers, period="7d", auto_adjust=True, progress=False)
+        
+        if "Close" in data.columns.get_level_values(0):
+            close_df = data["Close"]
+        else:
+            first_level = data.columns.get_level_values(0).unique().tolist()
+            close_df = data[first_level[0]] if first_level else data
+            
+        assets_data = []
+        for item in NSE_TOP_20:
+            sym = item["symbol"]
+            if sym not in close_df.columns:
+                assets_data.append(item)
+                continue
+            
+            prices = close_df[sym].dropna()
+            if len(prices) < 2:
+                assets_data.append(item)
+                continue
+                
+            current_price = float(prices.iloc[-1])
+            prev_price = float(prices.iloc[-2])
+            change_pct = ((current_price - prev_price) / prev_price) * 100
+            sparkline = [float(p) for p in prices]
+            
+            assets_data.append({
+                "symbol": sym,
+                "name": item["name"],
+                "price": round(current_price, 2),
+                "change_pct": round(change_pct, 2),
+                "sparkline": sparkline
+            })
+            
+        result = {"assets": assets_data}
+        _assets_cache["data"] = result
+        _assets_cache["timestamp"] = current_time
+        return result
+    except Exception as e:
+        print(f"Error fetching live assets: {e}")
+        if _assets_cache["data"]:
+            return _assets_cache["data"]
+        return {"assets": NSE_TOP_20}
 
 @app.post("/api/market-data")
 @limiter.limit("20/minute")
-async def get_market_data(req: MarketDataRequest, request: Request):
+def get_market_data(req: MarketDataRequest, request: Request):
     try:
         return fetch_market_data(req.tickers, req.start_date, req.end_date)
     except Exception as e:
@@ -124,7 +194,7 @@ async def get_market_data(req: MarketDataRequest, request: Request):
 
 @app.post("/api/classical-optimize")
 @limiter.limit("20/minute")
-async def classical_optimize(req: PortfolioRequest, request: Request):
+def classical_optimize(req: PortfolioRequest, request: Request):
     try:
         rm = (np.array(req.returns_matrix, dtype=float)
               if req.returns_matrix else None)
@@ -136,7 +206,7 @@ async def classical_optimize(req: PortfolioRequest, request: Request):
 # Legacy endpoint — keeps backward compat, defaults to QAOA
 @app.post("/api/quantum-optimize")
 @limiter.limit("10/minute")
-async def quantum_optimize_legacy(req: PortfolioRequest, request: Request):
+def quantum_optimize_legacy(req: PortfolioRequest, request: Request):
     try:
         tickers = list(req.returns.keys())
         result  = qaoa_opt.optimize(
@@ -152,7 +222,7 @@ async def quantum_optimize_legacy(req: PortfolioRequest, request: Request):
 # New unified quantum endpoint
 @app.post("/api/quantum-optimize-v2")
 @limiter.limit("10/minute")
-async def quantum_optimize_v2(req: QuantumOptimizeRequest, request: Request):
+def quantum_optimize_v2(req: QuantumOptimizeRequest, request: Request):
     """Run QAOA, VQE, or D-Wave quantum optimization."""
     try:
         kwargs = dict(
@@ -177,7 +247,7 @@ async def quantum_optimize_v2(req: QuantumOptimizeRequest, request: Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/quantum-backends")
-async def quantum_backends():
+def quantum_backends():
     """Return info on connected quantum backends."""
     return {
         "qaoa":  {"backend": qaoa_opt.backend_name,  "mode": qaoa_opt.execution_mode,
@@ -191,7 +261,7 @@ async def quantum_backends():
 
 @app.post("/api/noise-analysis")
 @limiter.limit("5/minute")
-async def noise_analysis(req: NoiseAnalysisRequest, request: Request):
+def noise_analysis(req: NoiseAnalysisRequest, request: Request):
     """Run ZNE or shot-noise analysis on a sample circuit."""
     try:
         if req.analysis_type == "zne":
@@ -204,7 +274,7 @@ async def noise_analysis(req: NoiseAnalysisRequest, request: Request):
 
 @app.post("/api/efficient-frontier")
 @limiter.limit("20/minute")
-async def efficient_frontier(req: EfficientFrontierRequest, request: Request):
+def efficient_frontier(req: EfficientFrontierRequest, request: Request):
     try:
         frontier = generate_efficient_frontier(req.returns, req.cov_matrix)
         frontier["classical_point"] = req.classical_point
@@ -215,7 +285,7 @@ async def efficient_frontier(req: EfficientFrontierRequest, request: Request):
 
 @app.post("/api/backtest")
 @limiter.limit("20/minute")
-async def backtest(req: BacktestRequest, request: Request):
+def backtest(req: BacktestRequest, request: Request):
     try:
         return simulate_portfolio(req.price_data, req.classical_weights,
                                   req.quantum_weights)
@@ -224,7 +294,7 @@ async def backtest(req: BacktestRequest, request: Request):
 
 @app.post("/api/explain")
 @limiter.limit("30/minute")
-async def explain(req: ExplainRequest, request: Request):
+def explain(req: ExplainRequest, request: Request):
     try:
         explanation = generate_portfolio_explanation(
             req.weights, req.expected_return, req.risk, req.method,
@@ -236,7 +306,7 @@ async def explain(req: ExplainRequest, request: Request):
 
 @app.post("/api/recommend")
 @limiter.limit("10/minute")
-async def recommend(req: RecommendRequest, request: Request):
+def recommend(req: RecommendRequest, request: Request):
     try:
         from services.stock_scorer import recommend_stocks
 

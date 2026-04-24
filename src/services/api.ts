@@ -1,6 +1,15 @@
-const API_BASE_URL = "http://localhost:8001/api";
+const API_BASE_URL = "http://localhost:8000/api";
 
 export type QuantumMethod = "qaoa" | "vqe" | "dwave";
+
+export interface Asset {
+    symbol: string;
+    name: string;
+    price?: number;
+    change_pct?: number;
+    volume?: number;
+    sparkline?: number[];
+}
 
 async function handleResponse(res: Response) {
     if (!res.ok) {
