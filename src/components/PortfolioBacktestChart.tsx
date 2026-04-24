@@ -1,39 +1,73 @@
 import React from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { Info } from 'lucide-react';
 
 interface Props {
     dates: string[];
     classicalValues: number[];
     quantumValues: number[];
+    benchmarkValues?: number[];
     sharpeClassical: number;
     sharpeQuantum: number;
+    sharpeBenchmark?: number;
+    testPeriodDays?: number;
+    trainPeriodDays?: number;
+    transactionCostPct?: number;
 }
 
-const PortfolioBacktestChart: React.FC<Props> = ({ dates, classicalValues, quantumValues, sharpeClassical, sharpeQuantum }) => {
+const PortfolioBacktestChart: React.FC<Props> = ({
+    dates, classicalValues, quantumValues, benchmarkValues,
+    sharpeClassical, sharpeQuantum, sharpeBenchmark,
+    testPeriodDays, trainPeriodDays, transactionCostPct,
+}) => {
     const data = (dates || []).map((date, i) => ({
         date,
-        Classical: classicalValues[i] * 100, // Indexed to 100 initially
-        Quantum: quantumValues[i] * 100,
+        Classical:  parseFloat(((classicalValues[i] ?? 1) * 100).toFixed(2)),
+        Quantum:    parseFloat(((quantumValues[i]   ?? 1) * 100).toFixed(2)),
+        ...(benchmarkValues ? { Benchmark: parseFloat(((benchmarkValues[i] ?? 1) * 100).toFixed(2)) } : {}),
     }));
 
-    // Limit data points to prevent lag if too many
-    const renderData = data.length > 300 ? data.filter((_, i) => i % Math.ceil(data.length / 300) === 0) : data;
+    const renderData = data.length > 300
+        ? data.filter((_, i) => i % Math.ceil(data.length / 300) === 0)
+        : data;
+
+    const fmt = (v: number | undefined) => v != null ? v.toFixed(2) : '—';
 
     return (
         <div className="glass-card p-6 w-full h-full flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-semibold text-accent">Historical Backtest (Indexed to 100)</h3>
-                <div className="flex gap-4 text-sm">
+
+            <div className="flex justify-between items-start mb-3 flex-wrap gap-3">
+                <div>
+                    <h3 className="text-xl font-semibold text-accent">
+                        Out-of-Sample Backtest
+                    </h3>
+                    {testPeriodDays != null && trainPeriodDays != null && (
+                        <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
+                            <Info size={11} />
+                            Optimized on first {trainPeriodDays}d · tested on last {testPeriodDays}d
+                            {transactionCostPct != null && ` · ${transactionCostPct}% transaction cost applied`}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex gap-4 text-sm flex-wrap">
                     <div className="flex flex-col items-end">
-                        <span className="text-secondary">Classical Sharpe</span>
-                        <span className="font-bold">{sharpeClassical.toFixed(2)}</span>
+                        <span className="text-secondary text-xs">Classical Sharpe</span>
+                        <span className="font-bold text-cyan-400">{fmt(sharpeClassical)}</span>
                     </div>
                     <div className="flex flex-col items-end">
-                        <span className="text-purple-400">Quantum Sharpe</span>
-                        <span className="font-bold">{sharpeQuantum.toFixed(2)}</span>
+                        <span className="text-purple-400 text-xs">Quantum Sharpe</span>
+                        <span className="font-bold text-purple-400">{fmt(sharpeQuantum)}</span>
                     </div>
+                    {sharpeBenchmark != null && (
+                        <div className="flex flex-col items-end">
+                            <span className="text-gray-400 text-xs">Benchmark Sharpe</span>
+                            <span className="font-bold text-gray-300">{fmt(sharpeBenchmark)}</span>
+                        </div>
+                    )}
                 </div>
             </div>
+
             <div className="flex-1 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={renderData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
@@ -41,38 +75,29 @@ const PortfolioBacktestChart: React.FC<Props> = ({ dates, classicalValues, quant
                         <XAxis
                             dataKey="date"
                             stroke="#9ca3af"
-                            tick={{ fill: '#9ca3af' }}
+                            tick={{ fill: '#9ca3af', fontSize: 11 }}
                             tickFormatter={(val) => {
-                                if (typeof val === "number") {
-                                    const d = new Date(val);
-                                    return `${d.getMonth() + 1}/${d.getDate()}`;
-                                }
-
-                                const str = String(val);
-
-                                if (str.includes("-")) {
-                                    const parts = str.split("-");
-                                    if (parts.length === 3) {
-                                        return `${parts[1]}/${parts[2]}`;
-                                    }
-                                }
-
-                                return str;
+                                const s = String(val);
+                                const parts = s.split('-');
+                                return parts.length === 3 ? `${parts[1]}/${parts[2]}` : s;
                             }}
                         />
                         <YAxis
                             stroke="#9ca3af"
-                            tick={{ fill: '#9ca3af' }}
+                            tick={{ fill: '#9ca3af', fontSize: 11 }}
                             domain={['auto', 'auto']}
-                            tickFormatter={(val) => val.toFixed(0)}
+                            tickFormatter={(v) => v.toFixed(0)}
                         />
                         <Tooltip
                             contentStyle={{ backgroundColor: '#0f172a', borderColor: 'rgba(255,255,255,0.1)' }}
-                            formatter={(value: any) => Number(value).toFixed(2)}
+                            formatter={(v: any, name: any) => [`${Number(v).toFixed(2)}`, name]}
                         />
                         <Legend />
-                        <Line type="stepAfter" dataKey="Classical" stroke="#06b6d4" strokeWidth={2} dot={false} activeDot={{ r: 8 }} />
-                        <Line type="stepAfter" dataKey="Quantum" stroke="#a855f7" strokeWidth={2} dot={false} activeDot={{ r: 8 }} />
+                        <Line type="monotone" dataKey="Classical" stroke="#06b6d4" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                        <Line type="monotone" dataKey="Quantum"   stroke="#a855f7" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                        {benchmarkValues && (
+                            <Line type="monotone" dataKey="Benchmark" stroke="#6b7280" strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
+                        )}
                     </LineChart>
                 </ResponsiveContainer>
             </div>

@@ -6,25 +6,43 @@ interface Props {
     quantumExpectedReturn: number;
     classicalRisk: number;
     quantumRisk: number;
+    classicalSharpe?: number | null;
+    quantumSharpe?: number | null;
+    classicalCvar?: number | null;
+    quantumCvar?: number | null;
 }
 
 const OptimizationComparison: React.FC<Props> = ({
     classicalExpectedReturn,
     quantumExpectedReturn,
     classicalRisk,
-    quantumRisk
+    quantumRisk,
+    classicalSharpe,
+    quantumSharpe,
+    classicalCvar,
+    quantumCvar,
 }) => {
     const data = [
         {
-            name: 'Expected Return',
+            name: 'Exp. Return',
             Classical: parseFloat((classicalExpectedReturn * 100).toFixed(2)),
             Quantum: parseFloat((quantumExpectedReturn * 100).toFixed(2)),
         },
         {
-            name: 'Volatility (Risk)',
+            name: 'Volatility',
             Classical: parseFloat((classicalRisk * 100).toFixed(2)),
             Quantum: parseFloat((quantumRisk * 100).toFixed(2)),
-        }
+        },
+        ...(classicalSharpe != null && quantumSharpe != null ? [{
+            name: 'Sharpe',
+            Classical: parseFloat(classicalSharpe.toFixed(2)),
+            Quantum: parseFloat(quantumSharpe.toFixed(2)),
+        }] : []),
+        ...(classicalCvar != null && quantumCvar != null ? [{
+            name: 'CVaR 95%',
+            Classical: parseFloat((classicalCvar * 100).toFixed(2)),
+            Quantum: parseFloat((quantumCvar * 100).toFixed(2)),
+        }] : []),
     ];
 
     return (

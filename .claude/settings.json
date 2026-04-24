@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(powershell -Command \"Get-Process -Id 43956,47588 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Write-Output 'killed'\")",
+      "Bash(find d:/mini_project/backend -name \"*.pyc\" -delete)",
+      "Bash(find d:/mini_project/backend -name \"__pycache__\" -type d -exec rm -rf {} +)",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -d '{\"tickers\":[\"AAPL\",\"MSFT\",\"GOOGL\",\"NVDA\"],\"start_date\":\"2024-04-09\",\"end_date\":\"2026-04-09\"}' -w '\\\\nHTTP %{http_code}\\\\n')",
+      "Bash(curl -s http://localhost:8001/api/assets -o /dev/null -w \"HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:8001/api/assets -o /dev/null -w \"assets: %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -d '{\"tickers\":[\"AAPL\",\"MSFT\"],\"start_date\":\"2023-01-01\",\"end_date\":\"2025-01-01\"}' -o /dev/null -w 'market-data: %{http_code}\\\\n')",
+      "Bash(curl -s -X POST http://localhost:8001/api/quantum-optimize -H 'Content-Type: application/json' -d '{\"returns\":{\"AAPL\":0.25,\"MSFT\":0.15},\"cov_matrix\":{\"AAPL\":{\"AAPL\":0.05,\"MSFT\":0.02},\"MSFT\":{\"AAPL\":0.02,\"MSFT\":0.04}}}' -w '\\\\nquantum-optimize: %{http_code}\\\\n')",
+      "Bash(curl -s -X POST http://localhost:8001/api/classical-optimize -H 'Content-Type: application/json' -d '{\"returns\":{\"AAPL\":0.25,\"MSFT\":0.15},\"cov_matrix\":{\"AAPL\":{\"AAPL\":0.05,\"MSFT\":0.02},\"MSFT\":{\"AAPL\":0.02,\"MSFT\":0.04}}}' -w '\\\\nclassical-optimize: %{http_code}\\\\n')",
+      "Bash(powershell -Command \"Get-Process -Id 38920,46056 -ErrorAction SilentlyContinue | Stop-Process -Force; Write-Output 'killed'\")",
+      "Bash(curl -s -X POST http://localhost:8001/api/quantum-optimize -H 'Content-Type: application/json' -d '{\"returns\":{\"AAPL\":0.25,\"MSFT\":0.15},\"cov_matrix\":{\"AAPL\":{\"AAPL\":0.05,\"MSFT\":0.02},\"MSFT\":{\"AAPL\":0.02,\"MSFT\":0.04}}}')",
+      "Bash(curl -s -X POST http://localhost:8001/api/classical-optimize -H 'Content-Type: application/json' -d '{\"returns\":{\"AAPL\":0.25,\"MSFT\":0.15},\"cov_matrix\":{\"AAPL\":{\"AAPL\":0.05,\"MSFT\":0.02},\"MSFT\":{\"AAPL\":0.02,\"MSFT\":0.04}}}')",
+      "Bash(pkill -f uvicorn)",
+      "Bash(find . -name \"__pycache__\" -not -path \"./venv/*\" -exec rm -rf {} +)",
+      "Bash(npm run *)",
+      "Bash(echo \"Frontend PID: $!\")",
+      "Read(//tmp/**)",
+      "Bash(curl -s http://localhost:8001/api/quantum-backends)",
+      "Bash(python3 -m json.tool)"
+    ]
+  }
+}

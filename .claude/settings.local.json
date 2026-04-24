@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/api/assets)",
+      "Bash(curl -s http://localhost:8000/api/assets)",
+      "Bash(netstat -ano)",
+      "Bash(curl -v http://localhost:8000/api/assets)",
+      "Bash(taskkill /F /PID 7304 /PID 30032 /PID 5456 /PID 9084)",
+      "Bash(cmd /c \"taskkill /F /PID 7304 & taskkill /F /PID 30032 & taskkill /F /PID 5456 & taskkill /F /PID 9084\")",
+      "Bash(cmd /c \"taskkill /F /PID 7304 2>nul & taskkill /F /PID 30032 2>nul & taskkill /F /PID 5456 2>nul & taskkill /F /PID 9084 2>nul & echo done\")",
+      "Bash(powershell -Command \"Get-Process -Id 7304,30032,5456,9084 -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; netstat -ano | Select-String ':8000'\")",
+      "Bash(powershell -Command \"Get-Process -Id 7304 | Select-Object Name, Id, Path\")",
+      "Bash(powershell -Command \"Get-Process -Id 5456,9084,30032 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Write-Output 'killed'\")",
+      "Bash(curl -s http://localhost:8001/api/assets)",
+      "Bash(python -m json.tool)",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -d '{\"tickers\":[\"AAPL\",\"MSFT\"],\"start_date\":\"2024-01-01\",\"end_date\":\"2025-01-01\"}')",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -d '{\"tickers\":[\"AAPL\",\"MSFT\"],\"start_date\":\"2024-01-01\",\"end_date\":\"2025-01-01\"}' -o /dev/null -w 'HTTP Status: %{http_code}\\\\n')",
+      "Bash(curl -s -X OPTIONS http://localhost:8001/api/market-data -H \"Origin: http://localhost:5176\" -H \"Access-Control-Request-Method: POST\" -v)",
+      "Bash(curl -s -X OPTIONS http://localhost:8001/api/market-data -H 'Origin: http://localhost:5176' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: Content-Type' -v)",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -H 'Origin: http://localhost:5176' -d '{\"tickers\":[\"AAPL\",\"MSFT\",\"GOOGL\",\"NVDA\"],\"start_date\":\"2024-04-09\",\"end_date\":\"2026-04-09\"}' -w '\\\\nHTTP Status: %{http_code}\\\\n')"
+    ]
+  }
+}
