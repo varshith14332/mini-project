@@ -1,6 +1,7 @@
 import numpy as np
 import time # trigger reload
 import yfinance as yf
+import warnings
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -9,11 +10,15 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
+# Suppress scipy sparse warnings
+warnings.filterwarnings('ignore', category=Warning, module='scipy.sparse')
+
 from services.market_data import fetch_market_data, _safe_dict
 from classical.markowitz import optimize_portfolio
 from quantum.qaoa_optimizer import QAOAPortfolioOptimizer
 from quantum.vqe_optimizer import VQEPortfolioOptimizer
 from quantum.dwave_optimizer import DWavePortfolioOptimizer
+from quantum.quantum_inspired_optimizer import QuantumInspiredOptimizer
 from quantum.noise_analyzer import NoiseAnalyzer
 from services.efficient_frontier import generate_efficient_frontier
 from services.backtesting import simulate_portfolio
@@ -34,9 +39,11 @@ app.add_middleware(
 )
 
 # ── Quantum optimizer singletons ──────────────────────────────────────────────
-qaoa_opt   = QAOAPortfolioOptimizer(p_layers=2, n_bits=3, shots=2048)
+# Balanced parameters for good accuracy and reasonable speed
+qaoa_opt   = QAOAPortfolioOptimizer(p_layers=1, n_bits=3, shots=1024)
 vqe_opt    = VQEPortfolioOptimizer(n_reps=2,   n_bits=3, ansatz_type="efficient_su2")
-dwave_opt  = DWavePortfolioOptimizer(n_bits=3,  num_reads=1000)
+dwave_opt  = DWavePortfolioOptimizer(n_bits=3,  num_reads=200)
+quantum_inspired_opt = QuantumInspiredOptimizer(max_weight=0.4)
 noise_analyzer = NoiseAnalyzer()
 
 # ── Request models ────────────────────────────────────────────────────────────
@@ -57,7 +64,7 @@ class QuantumOptimizeRequest(BaseModel):
     expected_returns: Dict[str, float]
     cov_matrix:      Dict[str, Dict[str, float]]
     risk_aversion:   float = 1.0
-    method:          str   = "qaoa"   # "qaoa" | "vqe" | "dwave"
+    method:          str   = "qaoa"   # "qaoa" | "vqe" | "dwave" | "quantum_inspired"
 
 class BacktestRequest(BaseModel):
     price_data:        Dict[str, List[float]]
@@ -223,7 +230,7 @@ def quantum_optimize_legacy(req: PortfolioRequest, request: Request):
 @app.post("/api/quantum-optimize-v2")
 @limiter.limit("10/minute")
 def quantum_optimize_v2(req: QuantumOptimizeRequest, request: Request):
-    """Run QAOA, VQE, or D-Wave quantum optimization."""
+    """Run QAOA, VQE, D-Wave, or Quantum-Inspired optimization."""
     try:
         kwargs = dict(
             tickers=req.tickers,
@@ -237,9 +244,11 @@ def quantum_optimize_v2(req: QuantumOptimizeRequest, request: Request):
             result = vqe_opt.optimize(**kwargs)
         elif req.method == "dwave":
             result = dwave_opt.optimize(**kwargs)
+        elif req.method == "quantum_inspired":
+            result = quantum_inspired_opt.optimize(**kwargs)
         else:
             raise HTTPException(status_code=400,
-                                detail=f"Unknown method '{req.method}'. Use qaoa|vqe|dwave.")
+                                detail=f"Unknown method '{req.method}'. Use qaoa|vqe|dwave|quantum_inspired.")
         return _safe_dict(result)
     except HTTPException:
         raise

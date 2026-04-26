@@ -10,3 +10,4 @@ qiskit-algorithms
 qiskit-optimization
 dwave-ocean-sdk
 slowapi
+hashable_list

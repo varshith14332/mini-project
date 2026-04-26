@@ -1,6 +1,6 @@
 const API_BASE_URL = "http://localhost:8000/api";
 
-export type QuantumMethod = "qaoa" | "vqe" | "dwave";
+export type QuantumMethod = "qaoa" | "vqe" | "dwave" | "quantum_inspired";
 
 export interface Asset {
     symbol: string;

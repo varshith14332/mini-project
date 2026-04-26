@@ -21,7 +21,7 @@ const EfficientFrontierChart: React.FC<Props> = ({ riskValues, returnValues, cla
     return (
         <div className="glass-card p-6 w-full h-full flex flex-col">
             <h3 className="text-xl font-semibold mb-4 text-secondary">Efficient Frontier</h3>
-            <div className="w-full min-h-[400px]">
+            <div className="w-full h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />

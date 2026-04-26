@@ -28,6 +28,7 @@ import {
 import type { QuantumMethod } from "./services/api";
 
 type Mode = "manual" | "smart";
+type OptimizationMode = "fast" | "balanced" | "advanced";
 
 const HORIZON_OPTIONS = [
   { value: "6m", label: "6 Months", days: 180 },
@@ -47,6 +48,7 @@ function horizonDates(horizon: string): { start: string; end: string } {
 
 function App() {
   const [mode, setMode] = useState<Mode>("manual");
+  const [optimizationMode, setOptimizationMode] = useState<OptimizationMode>("balanced");
 
   // ── Manual mode state ──────────────────────────────────────────────
   const [assets, setAssets] = useState<{ symbol: string; name: string; price?: number; change_pct?: number; sparkline?: number[] }[]>([]);
@@ -54,6 +56,7 @@ function App() {
   const [manualAmount, setManualAmount] = useState("10000");
   const [manualHorizon, setManualHorizon] = useState("1y");
   const [loading, setLoading] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState("");
   const [classicalRes, setClassicalRes] = useState<any>(null);
   const [quantumRes, setQuantumRes]   = useState<any>(null);
   const [frontierData, setFrontierData] = useState<any>(null);
@@ -92,6 +95,8 @@ function App() {
 
   // ── Manual optimizer flow ──────────────────────────────────────────
   const runAll = async () => {
+    console.log("🚀 Starting optimization...");
+    
     if (selectedAssets.length < 2) {
       alert("Select at least 2 assets");
       return;
@@ -101,10 +106,14 @@ function App() {
       alert("Enter a valid investment amount");
       return;
     }
+    
     setLoading(true);
+    setLoadingStatus("Fetching market data...");
     try {
       const { start, end } = horizonDates(manualHorizon);
+      console.log("📊 Fetching market data...");
       const md = await fetchMarketData(selectedAssets, start, end);
+      console.log("✅ Market data received");
 
       // Build returns_matrix (T×N) to pass for CVaR
       const tickers = selectedAssets;
@@ -114,56 +123,102 @@ function App() {
         return Array.from({ length: len }, (_, i) => cols.map(c => c[i]));
       })();
 
+      setLoadingStatus("Running classical optimization...");
+      console.log("🔄 Running classical optimization...");
       const cOpt = await runClassicalOptimization(md.expected_returns, md.cov_matrix, 1, returnsMatrix);
       setClassicalRes(cOpt);
+      console.log("✅ Classical complete");
 
-      // Run all 3 quantum methods in parallel
-      const [qaoa, vqe, dwave] = await Promise.allSettled([
-        runQuantumOptimizationV2(tickers, md.expected_returns, md.cov_matrix, "qaoa"),
-        runQuantumOptimizationV2(tickers, md.expected_returns, md.cov_matrix, "vqe"),
-        runQuantumOptimizationV2(tickers, md.expected_returns, md.cov_matrix, "dwave"),
-      ]);
+      // Determine quantum method based on optimization mode
+      let qOpt: any;
+      
+      if (optimizationMode === "fast") {
+        // Fast mode: Skip quantum, use classical for both
+        qOpt = cOpt;
+        setQuantumRes(cOpt);
+        setQaoaResult(null);
+        setVqeResult(null);
+        setDwaveResult(null);
+        console.log("⚡ Fast mode: Using classical result for quantum comparison");
+      } else if (optimizationMode === "balanced") {
+        // Balanced mode: Use quantum-inspired (fast but accurate)
+        const quantumMethod = "quantum_inspired";
+        const quantumLabel = "Quantum-Inspired";
+        setLoadingStatus(`Running ${quantumLabel} optimization...`);
+        console.log(`🔮 Running ${quantumLabel} optimization...`);
+        qOpt = await runQuantumOptimizationV2(tickers, md.expected_returns, md.cov_matrix, quantumMethod as any);
+        console.log("✅ Quantum-inspired complete");
+        
+        setQuantumRes(qOpt);
+        setQaoaResult(null);
+        setVqeResult(null);
+        setDwaveResult(null);
+      } else {
+        // Advanced mode: Use selected full quantum algorithm
+        const quantumMethod = selectedQuantumMethod;
+        const quantumLabel = selectedQuantumMethod.toUpperCase();
+        setLoadingStatus(`Running ${quantumLabel} quantum optimization...`);
+        console.log(`🔮 Running ${quantumLabel} optimization...`);
+        qOpt = await runQuantumOptimizationV2(tickers, md.expected_returns, md.cov_matrix, selectedQuantumMethod);
+        console.log("✅ Quantum complete");
 
-      const qaoaRes = qaoa.status === "fulfilled" ? qaoa.value : null;
-      const vqeRes  = vqe.status  === "fulfilled" ? vqe.value  : null;
-      const dwaveRes = dwave.status === "fulfilled" ? dwave.value : null;
-
-      setQaoaResult(qaoaRes);
-      setVqeResult(vqeRes);
-      setDwaveResult(dwaveRes);
-
-      // The "active" quantum result used for comparison/backtest follows selectedQuantumMethod
-      const methodResultMap: Record<QuantumMethod, any> = {
-        qaoa: qaoaRes, vqe: vqeRes, dwave: dwaveRes,
-      };
-      const qOpt = methodResultMap[selectedQuantumMethod] ?? qaoaRes;
-      setQuantumRes(qOpt);
+        // Set the result for the selected method
+        if (selectedQuantumMethod === "qaoa") {
+          setQaoaResult(qOpt);
+          setVqeResult(null);
+          setDwaveResult(null);
+        } else if (selectedQuantumMethod === "vqe") {
+          setQaoaResult(null);
+          setVqeResult(qOpt);
+          setDwaveResult(null);
+        } else {
+          setQaoaResult(null);
+          setVqeResult(null);
+          setDwaveResult(qOpt);
+        }
+        
+        setQuantumRes(qOpt);
+      }
 
       const cWeights = cOpt?.weights || {};
       const qWeights = qOpt?.weights || {};
       const cPoint = { risk: cOpt?.risk || 0, expected_return: cOpt?.expected_return || 0 };
       const qPoint = { risk: qOpt?.risk || 0, expected_return: qOpt?.expected_return || 0 };
 
-      const ef = await fetchEfficientFrontier(md.expected_returns, md.cov_matrix, cPoint, qPoint);
+      setLoadingStatus("Generating charts and analysis...");
+      console.log("📈 Generating efficient frontier and backtest in parallel...");
+      
+      // Run frontier and backtest in parallel for speed
+      const [ef, bt] = await Promise.all([
+        fetchEfficientFrontier(md.expected_returns, md.cov_matrix, cPoint, qPoint),
+        fetchBacktest(md.price_data, cWeights, qWeights)
+      ]);
+      
       setFrontierData(ef);
-
-      const bt = await fetchBacktest(md.price_data, cWeights, qWeights);
       setBacktestData(bt);
 
-      const ce = await fetchExplanation(cWeights, cPoint.expected_return, cPoint.risk, "classical",
-        cOpt?.sharpe_ratio, cOpt?.cvar_95);
-      setCExplain(ce?.natural_language_explanation || "");
-
-      const qe = await fetchExplanation(qWeights, qPoint.expected_return, qPoint.risk, "quantum",
-        qOpt?.sharpe_ratio, qOpt?.cvar_95);
-      setQExplain(qe?.natural_language_explanation || "");
-
       setManualSnapshot({ amount, horizon: manualHorizon });
+
+      // Run explanations in background (non-blocking)
+      setLoadingStatus("Generating AI explanations...");
+      console.log("💬 Generating explanations...");
+      Promise.all([
+        fetchExplanation(cWeights, cPoint.expected_return, cPoint.risk, "classical",
+          cOpt?.sharpe_ratio, cOpt?.cvar_95),
+        fetchExplanation(qWeights, qPoint.expected_return, qPoint.risk, "quantum",
+          qOpt?.sharpe_ratio, qOpt?.cvar_95)
+      ]).then(([ce, qe]) => {
+        setCExplain(ce?.natural_language_explanation || "");
+        setQExplain(qe?.natural_language_explanation || "");
+      }).catch(err => console.error("Explanation error:", err));
+
+      console.log("✅ Optimization complete!");
     } catch (err) {
-      console.error(err);
+      console.error("❌ Error:", err);
       alert("Optimization failed. Check backend logs.");
     } finally {
       setLoading(false);
+      setLoadingStatus("");
     }
   };
 
@@ -256,7 +311,7 @@ function App() {
 
             {/* Amount + Horizon + Run button */}
             <div className="glass-card p-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
 
                 {/* Amount */}
                 <div>
@@ -303,6 +358,25 @@ function App() {
                   </div>
                 </div>
 
+                {/* Optimization Mode */}
+                <div>
+                  <label className="flex items-center gap-2 text-sm text-gray-300 mb-2">
+                    <Sliders size={14} />
+                    Speed Mode
+                  </label>
+                  <select
+                    value={optimizationMode}
+                    onChange={e => setOptimizationMode(e.target.value as OptimizationMode)}
+                    disabled={loading}
+                    className="w-full px-4 py-3 bg-darkbg/60 border border-gray-600 rounded-xl text-white
+                               focus:outline-none focus:border-primary transition disabled:opacity-50"
+                  >
+                    <option value="fast">⚡ Fast (~1s)</option>
+                    <option value="balanced">🔥 Balanced (~5s)</option>
+                    <option value="advanced">🚀 Advanced (~20s)</option>
+                  </select>
+                </div>
+
                 {/* Run button */}
                 <button
                   onClick={runAll}
@@ -310,19 +384,41 @@ function App() {
                   className="h-14 bg-gradient-to-r from-primary to-purple-600 text-lg font-bold rounded-xl
                              disabled:opacity-50 disabled:cursor-not-allowed transition hover:opacity-90"
                 >
-                  {loading ? "Running..." : "Run Optimization"}
+                  {loading ? (
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-base">Running...</span>
+                      {loadingStatus && <span className="text-xs font-normal opacity-80">{loadingStatus}</span>}
+                    </div>
+                  ) : "Run Optimization"}
                 </button>
 
               </div>
             </div>
 
-            {/* Quantum Algorithm Selector — always visible in manual mode */}
-            <QuantumMethodSelector
-              selectedMethod={selectedQuantumMethod}
-              onMethodChange={setSelectedQuantumMethod}
-              backends={quantumBackends}
-              isLoading={loading}
-            />
+            {/* Quantum Algorithm Selector — only visible in advanced mode */}
+            {optimizationMode === "advanced" && (
+              <QuantumMethodSelector
+                selectedMethod={selectedQuantumMethod}
+                onMethodChange={setSelectedQuantumMethod}
+                backends={quantumBackends}
+                isLoading={loading}
+              />
+            )}
+
+            {/* Mode explanation */}
+            <div className="glass-card p-4">
+              <div className="text-sm text-gray-400">
+                {optimizationMode === "fast" && (
+                  <p>⚡ <strong className="text-white">Fast Mode:</strong> Uses classical Markowitz optimization for instant results. Best for quick analysis.</p>
+                )}
+                {optimizationMode === "balanced" && (
+                  <p>🔥 <strong className="text-white">Balanced Mode:</strong> Uses quantum-inspired algorithms (Simulated Annealing) that mimic quantum behavior. Great balance of speed and quantum principles.</p>
+                )}
+                {optimizationMode === "advanced" && (
+                  <p>🚀 <strong className="text-white">Advanced Mode:</strong> Full quantum circuit simulation (QAOA/VQE/D-Wave). Research-grade accuracy with detailed quantum insights. Takes longer but provides complete quantum analysis.</p>
+                )}
+              </div>
+            </div>
 
             {classicalRes?.weights && quantumRes?.weights && manualSnapshot && (
               <>

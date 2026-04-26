@@ -103,7 +103,7 @@ function MeasurementsTab({ qaoa, vqe, dwave }: { qaoa: any; vqe: any; dwave: any
                     QAOA — Shot Distribution
                 </h4>
                 {hasQaoa ? (
-                    <div className="h-48">
+                    <div className="h-48 min-h-[192px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={qaoaDist.labels.map((l: string, i: number) => ({
                                 label: l,
@@ -141,7 +141,7 @@ function MeasurementsTab({ qaoa, vqe, dwave }: { qaoa: any; vqe: any; dwave: any
                             <span>Mean: <b className="text-white">{dwave.energy_landscape.mean_energy}</b></span>
                             <span>Best: <b className="text-white">{dwave.best_energy}</b></span>
                         </div>
-                        <div className="h-40">
+                        <div className="h-40 min-h-[160px]">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={energies.map((e: number, i: number) => ({ i: i + 1, energy: e }))}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -223,7 +223,7 @@ function NoiseTab({ nQubits }: { nQubits: number }) {
                     Runs the circuit at 1×, 2×, 3× noise. Richardson extrapolation estimates the ideal zero-noise result.
                 </p>
                 {zneChartData.length > 0 && (
-                    <div className="h-44">
+                    <div className="h-44 min-h-[176px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={zneChartData}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -254,7 +254,7 @@ function NoiseTab({ nQubits }: { nQubits: number }) {
                     Variance ∝ 1/√shots. More measurements → more accurate estimates.
                 </p>
                 {shotChartData.length > 0 && (
-                    <div className="h-44">
+                    <div className="h-44 min-h-[176px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={shotChartData}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
