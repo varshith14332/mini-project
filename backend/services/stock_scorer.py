@@ -15,7 +15,7 @@ STOCK_POOLS = {
     ],
     "medium": [
         {"symbol": "BHARTIARTL.NS", "name": "Bharti Airtel"},
-        {"symbol": "LARSEN.NS", "name": "Larsen & Toubro"},
+        {"symbol": "LT.NS", "name": "Larsen & Toubro"},
         {"symbol": "AXISBANK.NS", "name": "Axis Bank"},
         {"symbol": "KOTAKBANK.NS", "name": "Kotak Mahindra Bank"},
         {"symbol": "MARUTI.NS", "name": "Maruti Suzuki"},

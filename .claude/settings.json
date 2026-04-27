@@ -19,7 +19,28 @@
       "Bash(echo \"Frontend PID: $!\")",
       "Read(//tmp/**)",
       "Bash(curl -s http://localhost:8001/api/quantum-backends)",
-      "Bash(python3 -m json.tool)"
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s http://localhost:5173)",
+      "Bash(uvicorn --version)",
+      "Bash(uvicorn main:app --port 8001 --reload)",
+      "Bash(echo \"PID: $!\")",
+      "Bash(pip show *)",
+      "Bash(pip install *)",
+      "Bash(python main.py)",
+      "Bash(python -c \"from quantum.qaoa_optimizer import QAOAPortfolioOptimizer; from quantum.vqe_optimizer import VQEPortfolioOptimizer; from quantum.dwave_optimizer import DWavePortfolioOptimizer; print\\('All imports OK'\\)\")",
+      "Bash(cmd.exe /c \"netstat -ano | findstr :8001\")",
+      "Bash(cmd.exe /c \"for /f \\\\\"tokens=5\\\\\" %a in \\('netstat -aon ^| findstr :8001'\\) do taskkill /F /PID %a\")",
+      "Bash(powershell.exe -Command 'Get-Process | Where-Object { $_.MainWindowTitle -like '\\\\''*uvicorn*'\\\\'' -or $_.ProcessName -eq '\\\\''python'\\\\'' } | Stop-Process -Force; Write-Host done')",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173)",
+      "Bash(curl -s -X POST http://localhost:8001/api/recommend -H 'Content-Type: application/json' -d '{\"amount\": 10000, \"risk_level\": \"medium\", \"time_horizon\": \"6m\"}')",
+      "Bash(powershell.exe -Command \"Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force\")",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -d '{\"tickers\": [\"RELIANCE.NS\", \"TCS.NS\", \"INFY.NS\"], \"start_date\": \"2024-04-01\", \"end_date\": \"2025-04-01\"}')",
+      "Bash(curl -s -X POST http://localhost:8001/api/market-data -H 'Content-Type: application/json' -d '{\"tickers\": [\"RELIANCE.NS\", \"TCS.NS\", \"INFY.NS\"], \"start_date\": \"2024-01-01\", \"end_date\": \"2025-01-01\"}')",
+      "Bash(curl -s -X POST http://localhost:8001/api/classical-optimize -H 'Content-Type: application/json' -d '{ *)",
+      "Bash(curl -s -X POST http://localhost:8001/api/quantum-optimize-v2 -H 'Content-Type: application/json' -d '{ *)"
+    ],
+    "additionalDirectories": [
+      "\\tmp"
     ]
   }
 }

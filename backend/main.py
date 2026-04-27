@@ -36,7 +36,9 @@ app.add_middleware(
 # ── Quantum optimizer singletons ──────────────────────────────────────────────
 qaoa_opt   = QAOAPortfolioOptimizer(p_layers=2, n_bits=3, shots=2048)
 vqe_opt    = VQEPortfolioOptimizer(n_reps=2,   n_bits=3, ansatz_type="efficient_su2")
-dwave_opt  = DWavePortfolioOptimizer(n_bits=3,  num_reads=1000)
+dwave_opt  = DWavePortfolioOptimizer(n_bits=3,  num_reads=200)
+# Separate fast instance for Smart Advisor recommend endpoint
+_fast_dwave = DWavePortfolioOptimizer(n_bits=2, num_reads=100)
 noise_analyzer = NoiseAnalyzer()
 
 # ── Request models ────────────────────────────────────────────────────────────
@@ -115,7 +117,7 @@ NSE_TOP_20 = [
     {"symbol": "ITC.NS", "name": "ITC"},
     {"symbol": "SBIN.NS", "name": "State Bank of India"},
     {"symbol": "BHARTIARTL.NS", "name": "Bharti Airtel"},
-    {"symbol": "LARSEN.NS", "name": "Larsen & Toubro"},
+    {"symbol": "LT.NS", "name": "Larsen & Toubro"},
     {"symbol": "AXISBANK.NS", "name": "Axis Bank"},
     {"symbol": "KOTAKBANK.NS", "name": "Kotak Mahindra Bank"},
     {"symbol": "MARUTI.NS", "name": "Maruti Suzuki"},
@@ -321,7 +323,8 @@ def recommend(req: RecommendRequest, request: Request):
 
         c_opt = optimize_portfolio(md["expected_returns"], md["cov_matrix"],
                                    returns_matrix=rm if rm.size > 0 else None)
-        q_opt = qaoa_opt.optimize(
+        # Use fast simulated annealing (n_bits=2, 100 reads) for Smart Advisor
+        q_opt = _fast_dwave.optimize(
             tickers=tickers,
             expected_returns=md["expected_returns"],
             cov_matrix=md["cov_matrix"],

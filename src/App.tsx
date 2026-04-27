@@ -54,6 +54,8 @@ function App() {
   const [manualAmount, setManualAmount] = useState("10000");
   const [manualHorizon, setManualHorizon] = useState("1y");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [smartErrorMsg, setSmartErrorMsg] = useState<string | null>(null);
   const [classicalRes, setClassicalRes] = useState<any>(null);
   const [quantumRes, setQuantumRes]   = useState<any>(null);
   const [frontierData, setFrontierData] = useState<any>(null);
@@ -92,13 +94,14 @@ function App() {
 
   // ── Manual optimizer flow ──────────────────────────────────────────
   const runAll = async () => {
+    setErrorMsg(null);
     if (selectedAssets.length < 2) {
-      alert("Select at least 2 assets");
+      setErrorMsg("Select at least 2 assets");
       return;
     }
     const amount = parseFloat(manualAmount);
     if (isNaN(amount) || amount <= 0) {
-      alert("Enter a valid investment amount");
+      setErrorMsg("Enter a valid investment amount");
       return;
     }
     setLoading(true);
@@ -159,9 +162,11 @@ function App() {
       setQExplain(qe?.natural_language_explanation || "");
 
       setManualSnapshot({ amount, horizon: manualHorizon });
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Optimization failed. Check backend logs.");
+      setErrorMsg(err.message?.includes("Failed to fetch")
+        ? "Cannot reach backend. Make sure the server is running on port 8001."
+        : `Optimization failed: ${err.message ?? "Check backend logs."}`);
     } finally {
       setLoading(false);
     }
@@ -171,12 +176,15 @@ function App() {
   const runSmart = async (amount: number, riskLevel: string, timeHorizon: string) => {
     setSmartLoading(true);
     setSmartResult(null);
+    setSmartErrorMsg(null);
     try {
       const result = await runSmartRecommendation(amount, riskLevel, timeHorizon);
       setSmartResult(result);
     } catch (err: any) {
       console.error(err);
-      alert(`Smart recommendation failed: ${err.message ?? "Check backend logs."}`);
+      setSmartErrorMsg(err.message?.includes("Failed to fetch")
+        ? "Cannot reach backend. Make sure the server is running on port 8001."
+        : `Recommendation failed: ${err.message ?? "Check backend logs."}`);
     } finally {
       setSmartLoading(false);
     }
@@ -316,6 +324,14 @@ function App() {
               </div>
             </div>
 
+            {/* Error banner for manual mode */}
+            {errorMsg && (
+              <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-red-500/15 border border-red-500 text-red-400 text-sm">
+                <span>{errorMsg}</span>
+                <button onClick={() => setErrorMsg(null)} className="text-red-400 hover:text-white font-bold text-lg leading-none">&times;</button>
+              </div>
+            )}
+
             {/* Quantum Algorithm Selector — always visible in manual mode */}
             <QuantumMethodSelector
               selectedMethod={selectedQuantumMethod}
@@ -405,6 +421,13 @@ function App() {
         {mode === "smart" && (
           <>
             <SmartAdvisorPanel onRun={runSmart} loading={smartLoading} />
+
+            {smartErrorMsg && (
+              <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-red-500/15 border border-red-500 text-red-400 text-sm">
+                <span>{smartErrorMsg}</span>
+                <button onClick={() => setSmartErrorMsg(null)} className="text-red-400 hover:text-white font-bold text-lg leading-none">&times;</button>
+              </div>
+            )}
 
             {smartResult && (
               <>
